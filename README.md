@@ -69,13 +69,7 @@ The repo is ready for Vercel (`vercel.json` + `api/index.js`); every address goe
 Accounts made on your PC are not copied online; create them again on the online Users page. If the data does not load, `Logs` in Vercel shows the reason (for example the ASAP server refusing Vercel's IP).
 
 ### When ASAP does not answer Vercel (office copy)
-The ASAP server answers the office network but not outside servers like Vercel. So the office PC keeps the online dashboard up to date:
-
-1. In Vercel > Storage > the Upstash database > `.env.local`, click *Show secret* and copy the lines `KV_REST_API_URL=...` and `KV_REST_API_TOKEN=...`.
-2. Paste them at the end of `.env` in this folder (`notepad .env`), save, and restart `node server.js`.
-3. The PowerShell window then says *Online copy: sending the data to the online dashboard every 5 minutes*. Keep it running during office hours.
-
-Online, the dashboard uses that copy (its *Updated* time shows when it was made). If ASAP starts answering Vercel again, it is read directly once the copy is more than 15 minutes old. With these lines in `.env`, the PC also signs in with the online user accounts, so the same user IDs work in both places.
+The ASAP server answers the office network but not outside servers like Vercel. So the office PC keeps the online dashboard up to date: while `node server.js` runs, it reads ASAP and sends a copy to https://fms-dashboard-ten.vercel.app every 5 minutes (PowerShell shows a `[sync] ... sent the data` line each time). Nothing extra to set up: the PC proves itself with the same `FMS_API_TOKEN` that Vercel has. Online, the copy is kept in the Upstash database, and the *Updated* time shows when it was made. If ASAP starts answering Vercel again, it is read directly once the copy is more than 15 minutes old. Set `SYNC_URL=off` in `.env` to stop sending, or `SYNC_MINUTES=10` to send less often.
 
 ## Look and feel
 **Onyx & Gold** theme, matched to the Homeland logo gold (#B38750): charcoal sidebar with the Homeland logo, gold accents and progress bars, charcoal table header, status tags, IBM Plex Sans. The sign-in page uses the same charcoal and gold. All colours live in `public/theme.css`. Works down to phone width.

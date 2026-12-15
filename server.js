@@ -56,7 +56,7 @@ server.listen(PORT, HOST, () => {
     `  Press Ctrl+C to stop.\n`);
   const mins = app.startSync();
   console.log(mins ? `  Online copy: sending the data to the online dashboard every ${mins} minutes. Keep this window open.\n`
-    : `  Online copy: off (add the online database settings to .env to keep the online dashboard updated).\n`);
+    : `  Online copy: off.\n`);
   if (process.argv.includes('--open')) {
     const cmd = process.platform === 'win32' ? `start "" "${link}"` : process.platform === 'darwin' ? `open "${link}"` : `xdg-open "${link}"`;
     exec(cmd, () => {});
