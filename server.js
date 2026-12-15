@@ -54,6 +54,9 @@ server.listen(PORT, HOST, () => {
   console.log(`\n  Homeland FMS  →  ${link}\n  Data source: ${app.API}\n  Accounts kept in: ${store.KIND === 'redis' ? 'Redis (online database)' : 'data/users.json'}\n` +
     `  Sign in with your user ID and password (first run: create the admin account).\n` +
     `  Press Ctrl+C to stop.\n`);
+  const mins = app.startSync();
+  console.log(mins ? `  Online copy: sending the data to the online dashboard every ${mins} minutes. Keep this window open.\n`
+    : `  Online copy: off (add the online database settings to .env to keep the online dashboard updated).\n`);
   if (process.argv.includes('--open')) {
     const cmd = process.platform === 'win32' ? `start "" "${link}"` : process.platform === 'darwin' ? `open "${link}"` : `xdg-open "${link}"`;
     exec(cmd, () => {});
