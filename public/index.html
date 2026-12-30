@@ -466,8 +466,8 @@ $('#btnExport').onclick = () => {
       { v: i + 1, s: 9, t: 'n' }, { v: t.projectName }, { v: t.towerName }, { v: t.areaName }, { v: t.subName },
       { v: t.name, s: 8 }, { v: t.dept }, st, d(t.start), d(t.end),
       over ? { v: Math.round((T0 - dayOf(t.end)) / DAY), s: 9, t: 'n' } : { s: 0 }, t.done && !t.hold ? d(t.doneAt) : { s: 2 },
-      // every step's text on its own line, with its status
-      { v: (t.steps || []).map(([name, done], k) => `${k + 1}. ${name} (${done ? 'Done' : 'Pending'})`).join('\n'), s: 8 },
+      // every step's text on its own line
+      { v: (t.steps || []).map(([name], k) => `${k + 1}. ${name}`).join('\n'), s: 8 },
       { v: t.remark, s: 8 }, { v: t.remarkKind === 'chat' ? t.remarkBy : t.remark ? 'Activity log' : '' }, d(t.remarkAt),
     ].map(o => (o.s == null ? { ...o, s: 0 } : o));
   });
