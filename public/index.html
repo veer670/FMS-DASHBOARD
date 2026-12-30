@@ -405,7 +405,7 @@ const XL = (() => {
   // one worksheet's XML. cols: [{label, width}], rows: arrays of {v, s, t:'d'|'n'|'s'}
   const HR = 4; // header row number
   function sheetXml(sheet) {
-    const { name, title, subtitle, cols, rows } = sheet;
+    const { name, title, subtitle, cols, rows, merges = [] } = sheet;
     const cell = (c, r, o) => {
       const ref = colName(c) + r;
       if (o == null) return '';
@@ -426,6 +426,7 @@ const XL = (() => {
 <cols>${cols.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c.width}" customWidth="1"/>`).join('')}</cols>
 <sheetData>${sd}</sheetData>
 <autoFilter ref="A${HR}:${last}${lastRow}"/>
+${merges.length ? `<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}
 <pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>
 <pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
 <headerFooter><oddFooter>&amp;L${x(name)}&amp;RPage &amp;P of &amp;N</oddFooter></headerFooter>
@@ -444,7 +445,7 @@ const XL = (() => {
       ...xmls.map((xml, i) => [`xl/worksheets/sheet${i + 1}.xml`, xml]),
     ]);
   }
-  return { workbook };
+  return { workbook, colName };
 })();
 
 // Excel serial date for the local calendar day
@@ -456,20 +457,29 @@ $('#btnExport').onclick = () => {
   const cols = [
     { label: 'S.No', width: 6 }, { label: 'Project', width: 22 }, { label: 'Location', width: 20 }, { label: 'Area', width: 22 }, { label: 'Sub Area', width: 20 },
     { label: 'Task', width: 30 }, { label: 'Department', width: 14 }, { label: 'Status', width: 12 }, { label: 'Start Date', width: 12 }, { label: 'End Date', width: 12 },
-    { label: 'Days Late', width: 9 }, { label: 'Completed On', width: 13 }, { label: 'Steps', width: 46 }, { label: 'Remarks', width: 48 }, { label: 'Remark By', width: 16 }, { label: 'Remark Date', width: 12 },
+    { label: 'Days Late', width: 9 }, { label: 'Completed On', width: 13 }, { label: 'Step', width: 40 }, { label: 'Remarks', width: 48 }, { label: 'Remark By', width: 16 }, { label: 'Remark Date', width: 12 },
   ];
-  const data = rows.map((t, i) => {
+  // one row per step: a task with 4 steps takes 4 rows, and its task cells are merged down those rows
+  const STEP_COL = 12; // position of the Step column
+  const data = [], merges = [];
+  rows.forEach((t, i) => {
     const over = isOver(t);
     const st = t.hold ? { v: 'Hold', s: 10 } : t.done ? { v: 'Completed', s: 5 } : over ? { v: 'Overdue', s: 7 } : { v: 'Pending', s: 6 };
     const d = iso => ({ v: xlDate(iso), s: 2, t: 'd' });
-    return [
+    const task = [
       { v: i + 1, s: 9, t: 'n' }, { v: t.projectName }, { v: t.towerName }, { v: t.areaName }, { v: t.subName },
       { v: t.name, s: 8 }, { v: t.dept }, st, d(t.start), d(t.end),
       over ? { v: Math.round((T0 - dayOf(t.end)) / DAY), s: 9, t: 'n' } : { s: 0 }, t.done && !t.hold ? d(t.doneAt) : { s: 2 },
-      // every step's text on its own line
-      { v: (t.steps || []).map(([name], k) => `${k + 1}. ${name}`).join('\n'), s: 8 },
+      null, // Step
       { v: t.remark, s: 8 }, { v: t.remarkKind === 'chat' ? t.remarkBy : t.remark ? 'Activity log' : '' }, d(t.remarkAt),
-    ].map(o => (o.s == null ? { ...o, s: 0 } : o));
+    ].map(o => (o && o.s == null ? { ...o, s: 0 } : o));
+    const steps = t.steps && t.steps.length ? t.steps : [['']];
+    const first = 5 + data.length; // data starts on sheet row 5
+    steps.forEach(([name], k) => {
+      const row = task.map((o, c) => (c === STEP_COL ? { v: name ? `${k + 1}. ${name}` : '', s: 8 } : k ? { s: o.s } : o));
+      data.push(row);
+    });
+    if (steps.length > 1) task.forEach((o, c) => { if (c !== STEP_COL) merges.push(`${XL.colName(c)}${first}:${XL.colName(c)}${first + steps.length - 1}`); });
   });
   const scope = LEVELS.filter(l => F[l.key]).map(l => D.byId[l.list].get(F[l.key]).name).join(' › ') || 'All projects';
   const stName = { '': '', done: 'Completed', pend: 'Pending', over: 'Overdue', hold: 'Hold', week: 'Completed this week', d7: 'Done last 7 days' }[statusF];
@@ -493,7 +503,7 @@ $('#btnExport').onclick = () => {
     ]));
   }
   const blob = XL.workbook([
-    { name: 'Work Execution', title: 'Work Execution — Homeland Group FMS', subtitle: sub, cols, rows: data },
+    { name: 'Work Execution', title: 'Work Execution — Homeland Group FMS', subtitle: sub, cols, rows: data, merges },
     { name: 'Steps', title: 'Task Steps — Homeland Group FMS', subtitle: `${scope}${stName ? ' · ' + stName : ''} · ${stepRows.length} steps of ${rows.filter(t => t.steps && t.steps.length).length} tasks · exported ${DATEFMT.format(now)}`, cols: stepCols, rows: stepRows },
   ]);
   const a = document.createElement('a');
