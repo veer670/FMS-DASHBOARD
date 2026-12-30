@@ -46,6 +46,8 @@ Columns: **Area · Sub Area · Task · Status · End Date · Remarks** — every
 ## Export
 **⤓ Export Excel** downloads exactly the tasks currently shown in the table (filters, status chip and search applied) as a formatted `.xlsx`: title and selection line, navy header row with filters, frozen header, coloured status, real Excel dates, A4 landscape print setup with page numbers. Columns: S.No, Project, Location, Area, Sub Area, Task, Department, Status, Start Date, End Date, Days Late, Completed On, Remarks, Remark By, Remark Date.
 
+The file has a second sheet, **Steps**: one row for every ASAP step of the exported tasks, in ASAP order, with Task Status, Task End Date, Step No, Step, Step Status (Done / Pending), Step Done On and Step Done By. The first sheet also has a **Steps Done** column (for example `2 / 5`).
+
 ## Run it (Windows PowerShell)
 Requires **Node.js 18+**. No `npm install` needed.
 

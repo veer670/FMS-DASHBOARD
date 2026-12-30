@@ -402,9 +402,10 @@ const XL = (() => {
 <xf numFmtId="1" fontId="0" fillId="0" borderId="1" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf>
 <xf numFmtId="0" fontId="7" fillId="6" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
 </cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
-  // build a one-sheet workbook. cols: [{label, width}], rows: arrays of {v, s, t:'d'|'n'|'s'}
-  function workbook(sheetName, title, subtitle, cols, rows) {
-    const HR = 4; // header row number
+  // one worksheet's XML. cols: [{label, width}], rows: arrays of {v, s, t:'d'|'n'|'s'}
+  const HR = 4; // header row number
+  function sheetXml(sheet) {
+    const { name, title, subtitle, cols, rows } = sheet;
     const cell = (c, r, o) => {
       const ref = colName(c) + r;
       if (o == null) return '';
@@ -416,7 +417,8 @@ const XL = (() => {
     sd += `<row r="${HR}" ht="20" customHeight="1">${cols.map((c, i) => cell(i, HR, { v: c.label, s: 1 })).join('')}</row>`;
     rows.forEach((row, ri) => { const r = HR + 1 + ri; sd += `<row r="${r}">${row.map((o, ci) => cell(ci, r, o)).join('')}</row>`; });
     const last = colName(cols.length - 1), lastRow = HR + Math.max(rows.length, 1);
-    const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    sheet.ref = { last, lastRow };
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
 <sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
 <sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="${HR}" topLeftCell="A${HR + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
@@ -426,16 +428,20 @@ const XL = (() => {
 <autoFilter ref="A${HR}:${last}${lastRow}"/>
 <pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>
 <pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
-<headerFooter><oddFooter>&amp;L${x(sheetName)}&amp;RPage &amp;P of &amp;N</oddFooter></headerFooter>
+<headerFooter><oddFooter>&amp;L${x(name)}&amp;RPage &amp;P of &amp;N</oddFooter></headerFooter>
 </worksheet>`;
-    const sn = x(sheetName.slice(0, 31));
+  }
+  // a workbook with one or more sheets: [{name, title, subtitle, cols, rows}]
+  function workbook(sheets) {
+    const xmls = sheets.map(sheetXml);
+    const sn = sh => x(sh.name.slice(0, 31));
     return zip([
-      ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+      ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
       ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-      ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${sn}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${sn}'!$A$${HR}:$${last}$${lastRow}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">'${sn}'!$${HR}:$${HR}</definedName></definedNames></workbook>`],
-      ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+      ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((sh, i) => `<sheet name="${sn(sh)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><definedNames>${sheets.map((sh, i) => `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${sn(sh)}'!$A$${HR}:$${sh.ref.last}$${sh.ref.lastRow}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${sn(sh)}'!$${HR}:$${HR}</definedName>`).join('')}</definedNames></workbook>`],
+      ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
       ['xl/styles.xml', STYLES],
-      ['xl/worksheets/sheet1.xml', sheet],
+      ...xmls.map((xml, i) => [`xl/worksheets/sheet${i + 1}.xml`, xml]),
     ]);
   }
   return { workbook };
@@ -450,7 +456,7 @@ $('#btnExport').onclick = () => {
   const cols = [
     { label: 'S.No', width: 6 }, { label: 'Project', width: 22 }, { label: 'Location', width: 20 }, { label: 'Area', width: 22 }, { label: 'Sub Area', width: 20 },
     { label: 'Task', width: 30 }, { label: 'Department', width: 14 }, { label: 'Status', width: 12 }, { label: 'Start Date', width: 12 }, { label: 'End Date', width: 12 },
-    { label: 'Days Late', width: 9 }, { label: 'Completed On', width: 13 }, { label: 'Remarks', width: 48 }, { label: 'Remark By', width: 16 }, { label: 'Remark Date', width: 12 },
+    { label: 'Days Late', width: 9 }, { label: 'Completed On', width: 13 }, { label: 'Steps Done', width: 10 }, { label: 'Remarks', width: 48 }, { label: 'Remark By', width: 16 }, { label: 'Remark Date', width: 12 },
   ];
   const data = rows.map((t, i) => {
     const over = isOver(t);
@@ -460,6 +466,7 @@ $('#btnExport').onclick = () => {
       { v: i + 1, s: 9, t: 'n' }, { v: t.projectName }, { v: t.towerName }, { v: t.areaName }, { v: t.subName },
       { v: t.name, s: 8 }, { v: t.dept }, st, d(t.start), d(t.end),
       over ? { v: Math.round((T0 - dayOf(t.end)) / DAY), s: 9, t: 'n' } : { s: 0 }, t.done && !t.hold ? d(t.doneAt) : { s: 2 },
+      { v: t.steps && t.steps.length ? `${t.steps.filter(x => x[1]).length} / ${t.steps.length}` : '', s: 9 },
       { v: t.remark, s: 8 }, { v: t.remarkKind === 'chat' ? t.remarkBy : t.remark ? 'Activity log' : '' }, d(t.remarkAt),
     ].map(o => (o.s == null ? { ...o, s: 0 } : o));
   });
@@ -467,7 +474,27 @@ $('#btnExport').onclick = () => {
   const stName = { '': '', done: 'Completed', pend: 'Pending', over: 'Overdue', hold: 'Hold', week: 'Completed this week', d7: 'Done last 7 days' }[statusF];
   const now = new Date();
   const sub = `${scope}${stName ? ' · ' + stName : ''}${tq ? ' · search "' + tq + '"' : ''} · ${rows.length} tasks · exported ${DATEFMT.format(now)} ${now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`;
-  const blob = XL.workbook('Work Execution', 'Work Execution — Homeland Group FMS', sub, cols, data);
+  // second sheet: every step of the exported tasks, in ASAP order
+  const stepCols = [
+    { label: 'S.No', width: 6 }, { label: 'Project', width: 20 }, { label: 'Location', width: 18 }, { label: 'Area', width: 20 }, { label: 'Sub Area', width: 18 },
+    { label: 'Task', width: 30 }, { label: 'Task Status', width: 12 }, { label: 'Task End Date', width: 13 }, { label: 'Step No', width: 8 }, { label: 'Step', width: 36 },
+    { label: 'Step Status', width: 12 }, { label: 'Step Done On', width: 13 }, { label: 'Step Done By', width: 18 },
+  ];
+  const stepRows = [];
+  for (const t of rows) {
+    if (!t.steps || !t.steps.length) continue;
+    const over = isOver(t);
+    const tst = t.hold ? { v: 'Hold', s: 10 } : t.done ? { v: 'Completed', s: 5 } : over ? { v: 'Overdue', s: 7 } : { v: 'Pending', s: 6 };
+    t.steps.forEach(([name, done, at, by], k) => stepRows.push([
+      { v: stepRows.length + 1, s: 9, t: 'n' }, { v: t.projectName, s: 0 }, { v: t.towerName, s: 0 }, { v: t.areaName, s: 0 }, { v: t.subName, s: 0 },
+      { v: t.name, s: 8 }, tst, { v: xlDate(t.end), s: 2, t: 'd' }, { v: k + 1, s: 9, t: 'n' }, { v: name, s: 8 },
+      done ? { v: 'Done', s: 5 } : { v: 'Pending', s: 6 }, done ? { v: xlDate(at), s: 2, t: 'd' } : { s: 2 }, { v: by, s: 0 },
+    ]));
+  }
+  const blob = XL.workbook([
+    { name: 'Work Execution', title: 'Work Execution — Homeland Group FMS', subtitle: sub, cols, rows: data },
+    { name: 'Steps', title: 'Task Steps — Homeland Group FMS', subtitle: `${scope}${stName ? ' · ' + stName : ''} · ${stepRows.length} steps of ${rows.filter(t => t.steps && t.steps.length).length} tasks · exported ${DATEFMT.format(now)}`, cols: stepCols, rows: stepRows },
+  ]);
   const a = document.createElement('a');
   const safe = scope.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
   a.href = URL.createObjectURL(blob);
