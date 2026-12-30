@@ -456,7 +456,7 @@ $('#btnExport').onclick = () => {
   const cols = [
     { label: 'S.No', width: 6 }, { label: 'Project', width: 22 }, { label: 'Location', width: 20 }, { label: 'Area', width: 22 }, { label: 'Sub Area', width: 20 },
     { label: 'Task', width: 30 }, { label: 'Department', width: 14 }, { label: 'Status', width: 12 }, { label: 'Start Date', width: 12 }, { label: 'End Date', width: 12 },
-    { label: 'Days Late', width: 9 }, { label: 'Completed On', width: 13 }, { label: 'Steps Done', width: 10 }, { label: 'Remarks', width: 48 }, { label: 'Remark By', width: 16 }, { label: 'Remark Date', width: 12 },
+    { label: 'Days Late', width: 9 }, { label: 'Completed On', width: 13 }, { label: 'Steps', width: 46 }, { label: 'Remarks', width: 48 }, { label: 'Remark By', width: 16 }, { label: 'Remark Date', width: 12 },
   ];
   const data = rows.map((t, i) => {
     const over = isOver(t);
@@ -466,7 +466,8 @@ $('#btnExport').onclick = () => {
       { v: i + 1, s: 9, t: 'n' }, { v: t.projectName }, { v: t.towerName }, { v: t.areaName }, { v: t.subName },
       { v: t.name, s: 8 }, { v: t.dept }, st, d(t.start), d(t.end),
       over ? { v: Math.round((T0 - dayOf(t.end)) / DAY), s: 9, t: 'n' } : { s: 0 }, t.done && !t.hold ? d(t.doneAt) : { s: 2 },
-      { v: t.steps && t.steps.length ? `${t.steps.filter(x => x[1]).length} / ${t.steps.length}` : '', s: 9 },
+      // every step's text on its own line, with its status
+      { v: (t.steps || []).map(([name, done], k) => `${k + 1}. ${name} (${done ? 'Done' : 'Pending'})`).join('\n'), s: 8 },
       { v: t.remark, s: 8 }, { v: t.remarkKind === 'chat' ? t.remarkBy : t.remark ? 'Activity log' : '' }, d(t.remarkAt),
     ].map(o => (o.s == null ? { ...o, s: 0 } : o));
   });
