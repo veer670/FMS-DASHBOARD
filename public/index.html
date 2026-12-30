@@ -459,7 +459,7 @@ $('#btnExport').onclick = () => {
     { label: 'Task', width: 30 }, { label: 'Department', width: 14 }, { label: 'Status', width: 12 }, { label: 'Start Date', width: 12 }, { label: 'End Date', width: 12 },
     { label: 'Days Late', width: 9 }, { label: 'Completed On', width: 13 }, { label: 'Step', width: 40 }, { label: 'Remarks', width: 48 }, { label: 'Remark By', width: 16 }, { label: 'Remark Date', width: 12 },
   ];
-  // one row per step: a task with 4 steps takes 4 rows, and its task cells are merged down those rows
+  // one row per step: a task with 4 steps takes 4 rows, each repeating the task's details (no merged cells)
   const STEP_COL = 12; // position of the Step column
   const data = [], merges = [];
   rows.forEach((t, i) => {
@@ -474,12 +474,9 @@ $('#btnExport').onclick = () => {
       { v: t.remark, s: 8 }, { v: t.remarkKind === 'chat' ? t.remarkBy : t.remark ? 'Activity log' : '' }, d(t.remarkAt),
     ].map(o => (o && o.s == null ? { ...o, s: 0 } : o));
     const steps = t.steps && t.steps.length ? t.steps : [['']];
-    const first = 5 + data.length; // data starts on sheet row 5
     steps.forEach(([name], k) => {
-      const row = task.map((o, c) => (c === STEP_COL ? { v: name ? `${k + 1}. ${name}` : '', s: 8 } : k ? { s: o.s } : o));
-      data.push(row);
+      data.push(task.map((o, c) => (c === STEP_COL ? { v: name ? `${k + 1}. ${name}` : '', s: 8 } : c === 0 ? { v: data.length + 1, s: 9, t: 'n' } : o)));
     });
-    if (steps.length > 1) task.forEach((o, c) => { if (c !== STEP_COL) merges.push(`${XL.colName(c)}${first}:${XL.colName(c)}${first + steps.length - 1}`); });
   });
   const scope = LEVELS.filter(l => F[l.key]).map(l => D.byId[l.list].get(F[l.key]).name).join(' › ') || 'All projects';
   const stName = { '': '', done: 'Completed', pend: 'Pending', over: 'Overdue', hold: 'Hold', week: 'Completed this week', d7: 'Done last 7 days' }[statusF];
